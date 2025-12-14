@@ -22,7 +22,7 @@ export const environment = {
   //   'ordering-api': 'http://4.210.248.46:30004',
   // },
   serviceUrls: {
-    'catalog-api':'https://nest.lontray.shop/catalog-api',
+    'catalog-api': 'https://nest.lontray.shop/catalog-api',
     'basket-api': 'https://nest.lontray.shop/basket-api',
     'pricing-api': 'https://nest.lontray.shop/pricing-api',
     'ordering-api': 'https://nest.lontray.shop/ordering-api',

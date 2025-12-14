@@ -1,5 +1,12 @@
-import { Component, OnInit, signal } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import {
+  AfterViewInit,
+  Component,
+  ElementRef,
+  OnInit,
+  signal,
+  ViewChild,
+} from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
 import { ProductCardComponent } from '../../components/product-card/product-card.component';
 import { ApiService } from '../../services/api/api.service';
 import {
@@ -8,28 +15,46 @@ import {
   ProductFilterRequestDto,
   ProductSimpleDto,
 } from '../../models/product';
-import { first, takeUntil } from 'rxjs';
+import { takeUntil } from 'rxjs';
 import { BasePageComponent } from '../basePageComponent';
 import { mapColorToHex } from '../../shared/utils';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { IconComponent } from '../../components/shared/icon/icon.component';
+import { PaginationComponent } from '../../components/pagination/pagination.component';
 
 @Component({
   selector: 'app-product-list',
-  imports: [ProductCardComponent],
+  imports: [
+    ProductCardComponent,
+    CommonModule,
+    FormsModule,
+    IconComponent,
+    PaginationComponent,
+  ],
   templateUrl: './product-list.component.html',
   styleUrl: './product-list.component.scss',
 })
-export class ProductListComponent extends BasePageComponent implements OnInit {
-  categoryName: string = '';
+export class ProductListComponent
+  extends BasePageComponent
+  implements OnInit, AfterViewInit
+{
+  @ViewChild('searchInput') searchInput!: ElementRef<HTMLInputElement>;
   products = signal<PaginatedListDto<ProductSimpleDto>>(
-    {} as PaginatedListDto<ProductSimpleDto>
+    {} as PaginatedListDto<ProductSimpleDto>,
   );
-  filterOptions = signal<FilterGroupDto[]>([]);
   selectedFilterOptions = signal<ProductFilterRequestDto>({
-    pageSize: 10,
+    pageSize: 12,
     pageIndex: 0,
   });
+  filterOptions = signal<FilterGroupDto[]>([]);
+  hideFilters = signal<boolean>(false);
 
-  constructor(private route: ActivatedRoute, private apiService: ApiService) {
+  constructor(
+    private route: ActivatedRoute,
+    private router: Router,
+    private apiService: ApiService,
+  ) {
     super();
   }
 
@@ -37,73 +62,97 @@ export class ProductListComponent extends BasePageComponent implements OnInit {
     this.route.queryParamMap
       .pipe(takeUntil(this.ngUnsubscribe))
       .subscribe((params) => {
-        this.categoryName = params.get('categoryName') || '';
-        this.fetchProducts();
+        this.selectedFilterOptions.set({
+          pageSize: +(params.get('pageSize') ?? 12),
+          pageIndex: +(params.get('pageIndex') ?? 0),
+          categoryName: params.get('categoryName') || undefined,
+          attributeName: params.get('attributeName') || undefined,
+          optionName: params.get('optionName') || undefined,
+          searchTerm: params.get('searchTerm') || undefined,
+        });
+        this.fetchProductsWithFilters();
       });
+
     this.fetchFilterOptions();
   }
 
-  fetchFilterOptions() {
-    this.apiService
-      .getFilterOptions()
-      .pipe(first())
-      .subscribe((filterOptions) => {
-        this.filterOptions.set(filterOptions ?? []);
-      });
+  ngAfterViewInit() {
+    if (this.route.snapshot.fragment === 'search') {
+      this.searchInput.nativeElement.focus();
+    }
   }
 
-  fetchProducts() {
-    if (this.categoryName != '') {
-      this.apiService
-        .getProductsByCategory(this.categoryName)
-        .pipe(first())
-        .subscribe((products) => {
-          if (products?.data) {
-            this.products.set(products);
-          }
-        });
-    } else {
-      this.apiService
-        .getFilteredProducts({ pageSize: 10, pageIndex: 0 })
-        .pipe(first())
-        .subscribe((products) => {
-          if (products?.data) {
-            this.products.set(products);
-          }
-        });
-    }
+  fetchFilterOptions() {
+    this.apiService.getFilterOptions().subscribe((filterOptions) => {
+      const onlyCategoryAndAttributeOptions = filterOptions.filter(
+        (o) =>
+          o.groupType.toLowerCase().includes('categories') ||
+          o.groupType.toLowerCase().includes('attributes'),
+      );
+      this.filterOptions.set(onlyCategoryAndAttributeOptions ?? []);
+    });
+  }
+
+  private getFilterKey(groupType: string): keyof ProductFilterRequestDto {
+    if (groupType.toLowerCase().includes('categories')) return 'categoryName';
+    if (groupType.toLowerCase().includes('attributes')) return 'attributeName';
+    return 'optionName';
   }
 
   selectOption(groupType: string, optionName: string) {
-    const currentSelectedOptions = this.selectedFilterOptions();
-    const newSelectedOptions: ProductFilterRequestDto = {
-      ...currentSelectedOptions,
-      categoryName: undefined,
-      attributeName: undefined,
-      optionName: undefined,
+    const key = this.getFilterKey(groupType);
+    const current = this.selectedFilterOptions();
+    const newFilters: ProductFilterRequestDto = {
+      pageSize: current.pageSize,
+      pageIndex: 0,
+      [key]: current[key] === optionName ? undefined : optionName,
     };
+    this.navigateWithFilters(newFilters);
+  }
 
-    if (groupType.toLowerCase().includes('categories')) {
-      newSelectedOptions.categoryName = optionName;
-    } else if (groupType.toLowerCase().includes('attributes')) {
-      newSelectedOptions.attributeName = optionName;
-    } else if (groupType.toLowerCase().includes('options')) {
-      newSelectedOptions.optionName = optionName;
-    }
+  resetFilters() {
+    const current = this.selectedFilterOptions();
+    this.navigateWithFilters({
+      pageSize: current.pageSize,
+      pageIndex: 0,
+      searchTerm: current.searchTerm,
+    });
+  }
 
-    this.selectedFilterOptions.set(newSelectedOptions);
-    this.fetchProductsWithFilters();
+  private navigateWithFilters(filters: ProductFilterRequestDto) {
+    const queryParams: Record<string, string | number | undefined> = {};
+    if (filters.pageIndex) queryParams['pageIndex'] = filters.pageIndex;
+    if (filters.pageSize !== 12) queryParams['pageSize'] = filters.pageSize;
+    if (filters.categoryName)
+      queryParams['categoryName'] = filters.categoryName;
+    if (filters.attributeName)
+      queryParams['attributeName'] = filters.attributeName;
+    if (filters.optionName) queryParams['optionName'] = filters.optionName;
+    if (filters.searchTerm) queryParams['searchTerm'] = filters.searchTerm;
+    this.router.navigate([], { queryParams });
   }
 
   fetchProductsWithFilters() {
     this.apiService
       .getFilteredProducts(this.selectedFilterOptions())
-      .pipe(first())
       .subscribe((products) => {
         if (products?.data) {
           this.products.set(products);
         }
       });
+  }
+
+  search(): void {
+    const current = this.selectedFilterOptions();
+    this.navigateWithFilters({
+      pageIndex: 0,
+      pageSize: current.pageSize,
+      searchTerm: current.searchTerm,
+    });
+  }
+
+  onPaginationChanged(): void {
+    this.navigateWithFilters(this.selectedFilterOptions());
   }
 
   mapColorToHex(color: string): string {

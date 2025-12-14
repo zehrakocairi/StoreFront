@@ -1,59 +1,20 @@
 # StoreFront
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 19.1.7.
+## Project Documentation
 
-## Development server
+Core docs have moved under `docs/` for clarity:
 
-To start a local development server, run:
+- [Architecture Overview](docs/ARCHITECTURE.md)
+- [Coding Guidelines](docs/CODING_GUIDELINES.md)
+- [AI Guide](AI_GUIDE.md) (kept at root for tooling ingestion)
+- State Schemas: `SCHEMAS/feature_state/*`
+- [Agentic Spec-to-PR Workflow](docs/AGENTIC_WORKFLOW.md)
+- [Feature Tickets](FEATURES/)
+- [React → Angular Migration Playbook](docs/REACT_TO_ANGULAR_PLAYBOOK.md)
 
-```bash
-ng serve
-```
+When adding a feature:
+<!-- 1. Update OpenAPI (`API/openapi.yaml`). -->
+1. Add/adjust state schema JSON.
+2. Follow coding guidelines & architecture patterns.
+3. Extend tests (unit + e2e) and update docs if patterns change.
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
-
-## Code scaffolding
-
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
-
-```bash
-ng generate component component-name
-```
-
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
-
-```bash
-ng generate --help
-```
-
-## Building
-
-To build the project run:
-
-```bash
-ng build
-```
-
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Karma](https://karma-runner.github.io) test runner, use the following command:
-
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
